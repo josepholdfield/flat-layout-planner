@@ -6,7 +6,7 @@ import {
 const $ = (id) => document.getElementById(id);
 const svg = $('plan');
 const STORAGE_KEY = 'our-space-layout-v1';
-const FIT = { x: 10, y: 110, width: 1080, height: 1280 };
+const FIT = { x: 10, y: 110, width: 980, height: 1280 };
 let state, original, key, selection = null, mode = 'select', tape = null, pointer = null;
 let view = { ...FIT }, past = [], future = [], saveTimer, toastTimer, saveRevision = 0;
 let pendingAdd = false;
@@ -162,7 +162,7 @@ function zoom(factor, centre = { x: view.x + view.width / 2, y: view.y + view.he
 }
 
 async function load() {
-  const response = await fetch(new URL('plan.json', document.baseURI));
+  const response = await fetch(new URL('plan.json', document.baseURI), { cache: 'no-store' });
   if (!response.ok) throw new Error('The encrypted plan could not be loaded. Please try again.');
   return response.json();
 }
