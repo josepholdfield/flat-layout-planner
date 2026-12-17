@@ -4,12 +4,12 @@ A small, mobile-friendly floor-plan editor hosted on GitHub Pages.
 
 - Drag, rotate, rename, duplicate and remove movable furniture.
 - Dining tables and six chairs remain one movable group.
-- Calibrate a tape measure using a known real length before measuring in metres or adding dimensioned furniture.
+- Measure immediately with a tape fixed to an assumed 762 mm entrance doorway; there are no calibration controls.
 - Add named furniture with width and depth, including beds, sofas, wardrobes and grouped dining sets.
 - Undo and redo changes. Edits save locally, encrypted, on each device.
 - Share an encrypted snapshot link; recipients unlock it with the same password. This is not live collaboration.
 
-The original room geometry is a video reconstruction, **not a measured survey**. Calibration does not correct inaccurate room proportions or establish whether furniture will fit.
+The original room geometry is a video reconstruction, **not a measured survey**. The scale assumes a 762 mm entrance doorway, not a verified measurement or universal UK standard. Measurements and room proportions remain approximate. Older saved layouts and shared links use this fixed reference when opened; explicitly entered furniture dimensions and positions are retained.
 
 ## Run and check
 

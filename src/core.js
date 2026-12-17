@@ -1,5 +1,6 @@
 export const MAX_ITEMS = 150;
 export const ITERATIONS = 310_000;
+export const FIXED_UNITS_PER_METRE = 70 / 0.762;
 
 export function bytesToBase64(bytes) {
   let binary = '';
@@ -72,11 +73,11 @@ export function validateLayout(input) {
     const result = {
       id: item.id, name: item.name.trim(), kind: item.kind,
       x: bounded(item.x, -5_000, 10_000, 'position'), y: bounded(item.y, -5_000, 10_000, 'position'),
-      width: bounded(item.width, 1, 5_000, 'width'), depth: bounded(item.depth, 1, 5_000, 'depth'),
+      width: bounded(item.width, 0.001, 5_000, 'width'), depth: bounded(item.depth, 0.001, 5_000, 'depth'),
       angle: bounded(item.angle, -360, 360, 'rotation'),
     };
     if (item.metres !== undefined) {
-      if (unitsPerMetre === null) throw new Error('Measured furniture requires a calibrated plan.');
+      if (unitsPerMetre === null) throw new Error('Measured furniture requires a plan scale.');
       result.metres = {
         width: bounded(item.metres.width, 0.01, 30, 'furniture width'),
         depth: bounded(item.metres.depth, 0.01, 30, 'furniture depth'),
@@ -95,22 +96,19 @@ export function distance(a, b) {
   return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
-export function calibrate(layout, a, b, metres) {
-  bounded(metres, 0.05, 100, 'reference length');
-  const length = distance(a, b);
-  if (length < 5) throw new Error('Draw a longer reference line.');
-  const unitsPerMetre = bounded(length / metres, 0.1, 10_000, 'scale');
+export function withFixedScale(input) {
+  const layout = validateLayout(input);
   return validateLayout({
     ...layout,
-    unitsPerMetre,
+    unitsPerMetre: FIXED_UNITS_PER_METRE,
     items: layout.items.map((item) => item.metres ? {
-      ...item, width: item.metres.width * unitsPerMetre, depth: item.metres.depth * unitsPerMetre,
+      ...item, width: item.metres.width * FIXED_UNITS_PER_METRE, depth: item.metres.depth * FIXED_UNITS_PER_METRE,
     } : item),
   });
 }
 
-export function makeFurniture(layout, { name, kind, width, depth }, centre) {
-  if (layout.unitsPerMetre === null) throw new Error('Set the plan scale before adding furniture in metres.');
+export function makeFurniture(input, { name, kind, width, depth }, centre) {
+  const layout = withFixedScale(input);
   const item = {
     id: crypto.randomUUID(), name, kind, angle: 0,
     width: width * layout.unitsPerMetre, depth: depth * layout.unitsPerMetre,

@@ -1,6 +1,6 @@
 import {
-  deriveKey, decrypt, encrypt, encodeShare, decodeShare, validateLayout, distance,
-  calibrate, makeFurniture, furnitureDrawing, escapeXML,
+  deriveKey, decrypt, encrypt, encodeShare, decodeShare, withFixedScale, distance,
+  makeFurniture, furnitureDrawing, escapeXML,
 } from './core.js';
 
 const $ = (id) => document.getElementById(id);
@@ -9,7 +9,6 @@ const STORAGE_KEY = 'our-space-layout-v1';
 const FIT = { x: 10, y: 110, width: 980, height: 1280 };
 let state, original, key, selection = null, mode = 'select', tape = null, pointer = null;
 let view = { ...FIT }, past = [], future = [], saveTimer, toastTimer, saveRevision = 0;
-let pendingAdd = false;
 let pendingImport = null;
 
 function toast(message, error = false) {
@@ -49,7 +48,7 @@ function save() {
 }
 
 function commit(next) {
-  const checked = validateLayout(next);
+  const checked = withFixedScale(next);
   past.push(structuredClone(state));
   if (past.length > 60) past.shift();
   future = [];
@@ -83,14 +82,15 @@ function renderFurniture() {
 
 function measurementText() {
   if (!tape) return '—';
-  return state.unitsPerMetre === null ? 'Unscaled' : `${(distance(tape.a, tape.b) / state.unitsPerMetre).toFixed(2)} m`;
+  const metres = distance(tape.a, tape.b) / state.unitsPerMetre;
+  return `${metres.toFixed(metres < 1 ? 3 : 2)} m`;
 }
 
 function renderTape() {
   $('measure-output').textContent = measurementText();
   $('measure-note').textContent = tape
-    ? state.unitsPerMetre === null ? 'Use this line as a known reference to calibrate.' : 'Approximate straight-line distance at your chosen scale.'
-    : state.unitsPerMetre === null ? 'Set a known reference length to see metres.' : 'Ready to measure at your calibrated scale.';
+    ? 'Estimated distance, assuming a 762 mm entrance doorway.'
+    : 'Ready to measure. Scale assumes a 762 mm entrance doorway.';
   $('clear-measure').hidden = !tape;
   $('measure-layer').innerHTML = tape ? `<path class="tape-under" d="M${tape.a.x} ${tape.a.y}L${tape.b.x} ${tape.b.y}"/><path class="tape-line" d="M${tape.a.x} ${tape.a.y}L${tape.b.x} ${tape.b.y}"/><circle class="tape-end" cx="${tape.a.x}" cy="${tape.a.y}" r="5"/><circle class="tape-end" cx="${tape.b.x}" cy="${tape.b.y}" r="5"/><text class="tape-label" x="${(tape.a.x + tape.b.x) / 2}" y="${(tape.a.y + tape.b.y) / 2 - 15}">${measurementText()}</text>` : '';
 }
@@ -105,11 +105,9 @@ function renderInspector() {
     $('edit-name').value = item.name;
     $('edit-angle').value = item.angle;
     for (const dimension of ['width', 'depth']) {
-      $(`edit-${dimension}`).disabled = state.unitsPerMetre === null;
-      $(`edit-${dimension}`).value = state.unitsPerMetre === null ? '' : (item[dimension] / state.unitsPerMetre).toFixed(2);
+      $(`edit-${dimension}`).value = (item[dimension] / state.unitsPerMetre).toFixed(2);
     }
-    $('edit-scale-note').textContent = state.unitsPerMetre === null ? 'Set the plan scale to enter dimensions in metres.' :
-      item.metres ? 'Dimensions you entered. Room geometry is still approximate.' : 'Original furniture dimensions are inferred from the sketch, not measured.';
+    $('edit-scale-note').textContent = item.metres ? 'Dimensions you entered. Room geometry is still approximate.' : 'Original furniture dimensions are inferred from the sketch, not measured.';
   }
   $('item-count').textContent = state.items.length;
   const list = $('furniture-list');
@@ -133,8 +131,6 @@ function render() {
   renderTape();
   $('undo-button').disabled = past.length === 0;
   $('redo-button').disabled = future.length === 0;
-  $('scale-button').textContent = state.unitsPerMetre === null ? 'Unscaled sketch · Set scale' : 'Scale set · Recalibrate';
-  $('scale-button').classList.toggle('calibrated', state.unitsPerMetre !== null);
 }
 
 function select(id, focusCanvas = false) {
@@ -192,14 +188,14 @@ $('unlock-form').addEventListener('submit', async (event) => {
     let payload;
     try { payload = await decrypt(envelope, candidateKey); }
     catch { throw new Error('That password did not unlock the plan. Check it and try again.'); }
-    const defaultState = validateLayout(payload.layout);
+    const defaultState = withFixedScale(payload.layout);
     let initial = defaultState;
     let restoreError = '';
     let hasSavedLayout = false;
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        initial = validateLayout(await decrypt(JSON.parse(saved), candidateKey));
+        initial = withFixedScale(await decrypt(JSON.parse(saved), candidateKey));
         hasSavedLayout = true;
       }
     } catch (error) {
@@ -210,7 +206,7 @@ $('unlock-form').addEventListener('submit', async (event) => {
     let shared = null;
     if (hash) {
       if (!hash.startsWith('#layout=')) throw new Error('This shared link is not recognised. Remove the part after # to open your saved plan.');
-      try { shared = validateLayout(await decrypt(decodeShare(hash.slice(8)), candidateKey)); }
+      try { shared = withFixedScale(await decrypt(decodeShare(hash.slice(8)), candidateKey)); }
       catch { throw new Error('This shared layout is damaged or uses a different password. Remove the part after # to open your saved plan.'); }
     }
     key = candidateKey;
@@ -253,7 +249,7 @@ $('lock-button').addEventListener('click', async () => {
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   for (const id of ['background', 'furniture-layer', 'measure-layer', 'furniture-list']) $(id).replaceChildren();
   state = undefined; original = undefined; key = undefined;
-  selection = null; tape = null; pointer = null; pendingImport = null; pendingAdd = false;
+  selection = null; tape = null; pointer = null; pendingImport = null;
   past = []; future = []; view = { ...FIT };
   updateView();
   setMode('select');
@@ -273,7 +269,7 @@ window.addEventListener('hashchange', async () => {
   if (!state || !location.hash) return;
   try {
     if (!location.hash.startsWith('#layout=')) throw new Error('This layout link is not recognised.');
-    const shared = validateLayout(await decrypt(decodeShare(location.hash.slice(8)), key));
+    const shared = withFixedScale(await decrypt(decodeShare(location.hash.slice(8)), key));
     importLayout(shared, true);
   } catch (error) {
     console.error('Could not import shared layout:', error);
@@ -416,12 +412,10 @@ $('edit-form').addEventListener('submit', (event) => {
   try {
     updateSelected((item) => {
       const next = { ...item, name: $('edit-name').value, angle: Number($('edit-angle').value) };
-      if (state.unitsPerMetre !== null) {
-        const width = Number($('edit-width').value), depth = Number($('edit-depth').value);
-        next.metres = { width, depth };
-        next.width = width * state.unitsPerMetre;
-        next.depth = depth * state.unitsPerMetre;
-      }
+      const width = Number($('edit-width').value), depth = Number($('edit-depth').value);
+      next.metres = { width, depth };
+      next.width = width * state.unitsPerMetre;
+      next.depth = depth * state.unitsPerMetre;
       return next;
     });
     $('edit-error').textContent = '';
@@ -444,38 +438,9 @@ $('duplicate-button').addEventListener('click', () => {
   } catch (error) { toast(error.message, true); }
 });
 
-function openScale() {
-  const ready = tape && !tape.awaiting && distance(tape.a, tape.b) >= 5;
-  $('reference-note').textContent = ready ? 'Your tape line is ready. Enter its real length, not an estimate from the video.' : 'First draw a line on the plan along a length you can verify.';
-  $('reference-length').disabled = !ready;
-  $('apply-scale').hidden = !ready;
-  $('draw-reference').hidden = ready;
-  $('scale-error').textContent = '';
-  showDialog('scale-dialog');
-}
-$('scale-button').addEventListener('click', openScale);
-$('calibrate-button').addEventListener('click', openScale);
-$('draw-reference').addEventListener('click', () => {
-  $('scale-dialog').close();
-  setMode('tape');
-  toast('Draw along a known wall length, then choose Set plan scale.');
-  $('stage').scrollIntoView({ behavior: 'smooth', block: 'center' });
-});
-$('scale-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  try {
-    if (!tape || tape.awaiting) throw new Error('Finish drawing your reference line first.');
-    commit(calibrate(state, tape.a, tape.b, Number($('reference-length').value)));
-    $('scale-dialog').close();
-    setMode('select');
-    if (pendingAdd) { pendingAdd = false; openAdd(); }
-    else toast('Scale set. Tape measurements remain approximate because the room shapes are a sketch.');
-  } catch (error) { $('scale-error').textContent = error.message; }
-});
 $('clear-measure').addEventListener('click', () => { tape = null; renderTape(); });
 
 function openAdd() {
-  if (state.unitsPerMetre === null) { pendingAdd = true; openScale(); return; }
   $('add-error').textContent = '';
   showDialog('add-dialog');
 }

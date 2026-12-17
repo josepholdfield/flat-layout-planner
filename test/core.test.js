@@ -1,43 +1,48 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  validateLayout, calibrate, makeFurniture, distance, deriveKey,
+  validateLayout, withFixedScale, makeFurniture, distance, deriveKey,
   encrypt, decrypt, encodeShare, decodeShare, bytesToBase64, furnitureDrawing,
 } from '../src/core.js';
 
 const item = { id: 'one', name: 'Sofa', kind: 'sofa', x: 10, y: 20, width: 100, depth: 60, angle: 0 };
 const layout = () => ({ version: 1, unitsPerMetre: null, items: [{ ...item }] });
 
-test('requires a real reference before adding dimensioned furniture', () => {
-  assert.throws(() => makeFurniture(layout(), { name: 'Bed', kind: 'bed', width: 1.5, depth: 2 }, { x: 0, y: 0 }), /Set the plan scale/);
-  const scaled = calibrate(layout(), { x: 0, y: 0 }, { x: 300, y: 0 }, 3);
-  const added = makeFurniture(scaled, { name: 'Bed', kind: 'bed', width: 1.5, depth: 2 }, { x: 200, y: 300 });
-  assert.equal(added.unitsPerMetre, 100);
+test('adds dimensioned furniture immediately at the fixed entrance reference, including 1 cm items', () => {
+  const added = makeFurniture(layout(), { name: 'Bed', kind: 'bed', width: 1.5, depth: 2 }, { x: 200, y: 300 });
+  assert.equal(distance({ x: 100, y: 435 }, { x: 100, y: 505 }) / added.unitsPerMetre, 0.762);
   assert.deepEqual(added.items[1].metres, { width: 1.5, depth: 2 });
-  assert.deepEqual([added.items[1].width, added.items[1].depth, added.items[1].x, added.items[1].y], [150, 200, 125, 200]);
+  assert.ok(Math.abs(added.items[1].width / added.unitsPerMetre - 1.5) < 1e-12);
+  assert.equal(added.items[1].depth / added.unitsPerMetre, 2);
+  assert.equal(added.items[1].x + added.items[1].width / 2, 200);
+  const tiny = makeFurniture(added, { name: 'Small object', kind: 'custom', width: 0.01, depth: 0.01 }, { x: 0, y: 0 });
+  assert.equal(tiny.items[2].width / tiny.unitsPerMetre, 0.01);
 });
 
-test('recalibration preserves explicitly entered furniture dimensions and original sketch footprints', () => {
-  const scaled = calibrate(layout(), { x: 0, y: 0 }, { x: 100, y: 0 }, 1);
-  const added = makeFurniture(scaled, { name: 'Table', kind: 'dining', width: 2, depth: 1 }, { x: 200, y: 200 });
-  const result = calibrate(added, { x: 0, y: 0 }, { x: 200, y: 0 }, 1);
+test('opening an old scale preserves entered furniture sizes, sketch footprints and placement', () => {
+  const old = {
+    ...layout(), unitsPerMetre: 100,
+    items: [item, { ...item, id: 'measured', x: 200, y: 300, angle: 90, width: 200, depth: 100, metres: { width: 2, depth: 1 } }],
+  };
+  const result = withFixedScale(old);
   assert.equal(result.items[0].width, 100);
-  assert.equal(result.items[1].width, 400);
-  assert.equal(result.items[1].depth, 200);
-  assert.equal(distance({ x: 0, y: 0 }, { x: 300, y: 400 }) / result.unitsPerMetre, 2.5);
+  assert.equal(result.items[1].width / result.unitsPerMetre, 2);
+  assert.equal(result.items[1].depth / result.unitsPerMetre, 1);
+  assert.deepEqual([result.items[1].x, result.items[1].y, result.items[1].angle], [200, 300, 90]);
+  assert.equal(70 / result.unitsPerMetre, 0.762);
+  assert.deepEqual(withFixedScale(result), result);
 });
 
 test('rejects invalid scales, item dimensions and malformed imported states', () => {
-  for (const reference of [0, -1, NaN, Infinity, 101]) {
-    assert.throws(() => calibrate(layout(), { x: 0, y: 0 }, { x: 100, y: 0 }, reference));
+  for (const scale of [0, -1, NaN, Infinity, 10_001]) {
+    assert.throws(() => withFixedScale({ ...layout(), unitsPerMetre: scale }));
   }
-  assert.throws(() => calibrate(layout(), { x: 0, y: 0 }, { x: 1, y: 0 }, 1), /longer/);
   for (const change of [{ width: -1 }, { x: NaN }, { kind: 'script' }, { name: '' }, { angle: 720 }]) {
     assert.throws(() => validateLayout({ ...layout(), items: [{ ...item, ...change }] }));
   }
   assert.throws(() => validateLayout({ ...layout(), items: [item, item] }), /unique/);
   assert.throws(() => validateLayout({ ...layout(), items: [{ ...item, metres: { width: 1, depth: 1 } }] }));
-  assert.throws(() => validateLayout({ ...layout(), unitsPerMetre: 100, items: [{ ...item, metres: { width: 2, depth: 1 } }] }), /match/);
+  assert.throws(() => withFixedScale({ ...layout(), unitsPerMetre: 100, items: [{ ...item, metres: { width: 2, depth: 1 } }] }), /match/);
 });
 
 test('encrypts the layout and share links, rejecting wrong passwords and tampering', async () => {

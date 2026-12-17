@@ -36,16 +36,9 @@ async function coordinate(page, x, y) {
 
 async function drawTape(page) {
   await page.getByRole('button', { name: 'Tape measure', exact: true }).click();
-  const a = await coordinate(page, 180, 850), b = await coordinate(page, 480, 850);
+  const a = await coordinate(page, 180, 850), b = await coordinate(page, 250, 850);
   await page.mouse.move(a.x, a.y); await page.mouse.down();
   await page.mouse.move(b.x, b.y, { steps: 8 }); await page.mouse.up();
-}
-
-async function setScale(page) {
-  await drawTape(page);
-  await page.getByRole('button', { name: 'Set plan scale', exact: true }).click();
-  await page.getByLabel('Actual length (m)').fill('3');
-  await page.getByRole('button', { name: 'Use this reference' }).click();
 }
 
 test('rejects an incorrect password without revealing the plan', async ({ page }) => {
@@ -77,13 +70,12 @@ test('drags a group as one object, rotates it, and supports undo and redo', asyn
   await expect(page.locator('[data-fixed="bath"]')).not.toHaveAttribute('data-id');
 });
 
-test('calibrates a tape, adds exact dimensions, restores locally and shares encrypted edits', async ({ page, browser }) => {
+test('measures immediately, adds exact dimensions, restores locally and shares encrypted edits', async ({ page, browser }) => {
   await unlock(page);
+  await expect(page.getByRole('button', { name: /calibrat|set.*scale|reference/i })).toHaveCount(0);
+  await drawTape(page);
+  await expect(page.locator('#measure-output')).toHaveText('0.762 m');
   await page.getByRole('button', { name: 'Add furniture', exact: true }).click();
-  await expect(page.getByRole('dialog')).toContainText('Draw a reference line first');
-  await page.getByRole('button', { name: 'Close', exact: true }).first().click();
-  await setScale(page);
-  // The pending plus action resumes once calibration is complete.
   await expect(page.locator('#add-dialog')).toBeVisible();
   await page.getByLabel('Name', { exact: true }).last().fill('Partner’s bed');
   await page.getByLabel('Shape').selectOption('bed');
@@ -92,7 +84,7 @@ test('calibrates a tape, adds exact dimensions, restores locally and shares encr
   await page.getByRole('button', { name: /Add to the plan/ }).click();
   await expect(page.locator('#selected-title')).toHaveText('Partner’s bed');
   await expect(page.locator('#edit-width')).toHaveValue('1.50');
-  await expect(page.locator('#measure-output')).toHaveText('3.00 m');
+  await expect(page.locator('#measure-output')).toHaveText('0.762 m');
   await page.waitForFunction(() => localStorage.getItem('our-space-layout-v1') !== null);
   await expect(page.locator('#save-status')).toHaveText('Saved on this device');
   const saved = await page.evaluate(() => localStorage.getItem('our-space-layout-v1'));
@@ -117,6 +109,35 @@ test('calibrates a tape, adds exact dimensions, restores locally and shares encr
   await expect(partner.locator('#item-count')).toHaveText('2');
   await expect(page.locator('#item-count')).toHaveText('3');
   await partnerContext.close();
+});
+
+test('old saved and shared scales migrate without losing furniture dimensions or positions', async ({ page }) => {
+  const legacy = {
+    ...payload.layout, unitsPerMetre: 100,
+    items: [...payload.layout.items, {
+      id: 'existing-bed', name: 'Existing bed', kind: 'bed',
+      x: 420, y: 900, angle: 90, width: 150, depth: 200, metres: { width: 1.5, depth: 2 },
+    }],
+  };
+  const encrypted = await encrypt(legacy, key);
+  await page.addInitScript((value) => localStorage.setItem('our-space-layout-v1', value), JSON.stringify(encrypted));
+  await unlock(page);
+  await page.locator('[data-select-id="existing-bed"]').click();
+  await expect(page.locator('#edit-width')).toHaveValue('1.50');
+  await expect(page.locator('#edit-depth')).toHaveValue('2.00');
+  await expect(page.locator('[data-id="existing-bed"]')).toHaveAttribute('transform', /^translate\(420 900\) rotate\(90 /);
+  await drawTape(page);
+  await expect(page.locator('#measure-output')).toHaveText('0.762 m');
+  const { encodeShare } = await import('../../src/core.js');
+  await page.evaluate((hash) => { location.hash = hash; }, `layout=${encodeShare(encrypted)}`);
+  await page.getByRole('button', { name: 'Open shared arrangement' }).click();
+  await page.locator('[data-select-id="existing-bed"]').click();
+  await expect(page.locator('#edit-width')).toHaveValue('1.50');
+  await page.getByRole('button', { name: 'Reset to the original layout' }).click();
+  await page.getByRole('button', { name: 'Reset this layout', exact: true }).click();
+  await drawTape(page);
+  await expect(page.locator('#measure-output')).toHaveText('0.762 m');
+  await expect(page.locator('#item-count')).toHaveText('2');
 });
 
 test('shared snapshots require confirmation before replacing saved work, including same-page links', async ({ page }) => {
@@ -174,10 +195,7 @@ test('phone supports two-tap measurement and page does not overflow horizontally
   const a = await coordinate(page, 200, 900), b = await coordinate(page, 500, 900);
   await page.touchscreen.tap(a.x, a.y);
   await page.touchscreen.tap(b.x, b.y);
-  await page.getByRole('button', { name: 'Set plan scale', exact: true }).click();
-  await page.getByLabel('Actual length (m)').fill('3');
-  await page.getByRole('button', { name: 'Use this reference' }).click();
-  await expect(page.locator('#measure-output')).toHaveText('3.00 m');
+  await expect(page.locator('#measure-output')).toHaveText('3.27 m');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
   expect(overflow).toBe(false);
 });
