@@ -6,7 +6,7 @@ import {
 const $ = (id) => document.getElementById(id);
 const svg = $('plan');
 const STORAGE_KEY = 'our-space-layout-v1';
-const FIT = { x: 65, y: 110, width: 970, height: 1280 };
+const FIT = { x: 10, y: 110, width: 1080, height: 1280 };
 let state, original, key, selection = null, mode = 'select', tape = null, pointer = null;
 let view = { ...FIT }, past = [], future = [], saveTimer, toastTimer, saveRevision = 0;
 let pendingAdd = false;
