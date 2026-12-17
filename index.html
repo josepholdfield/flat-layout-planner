@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#263d33">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Our space - layout planner</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <section id="lock-screen" class="lock-screen">
+    <div class="lock-card">
+      <div class="brand-mark" aria-hidden="true">⌂</div>
+      <p class="eyebrow">A little room to imagine</p>
+      <h1>Our space.</h1>
+      <p class="lock-intro">Move things around. Make it feel like home.</p>
+      <form id="unlock-form">
+        <label for="password">Planner password</label>
+        <div class="password-field"><input id="password" type="password" autocomplete="current-password" required autofocus><button type="button" id="show-password" aria-label="Show password">Show</button></div>
+        <button class="primary wide" id="unlock-button">Unlock the planner <span aria-hidden="true">↗</span></button>
+        <p id="unlock-error" class="form-error" role="alert"></p>
+      </form>
+      <p class="privacy-note">The plan is encrypted until you unlock it. Nothing is uploaded while you arrange furniture.</p>
+    </div>
+  </section>
+
+  <div id="app" hidden>
+    <header class="app-header">
+      <div class="brand"><span class="brand-mark small" aria-hidden="true">⌂</span><div><h1>Our space<span>.</span></h1><p>Make room for your ideas</p></div></div>
+      <div class="header-actions"><span id="save-status" class="save-status" role="status">Saved on this device</span><button id="share-button" class="primary">Share layout <span aria-hidden="true">↗</span></button><button id="lock-button" class="icon-button" aria-label="Lock planner" title="Lock planner">⌑</button></div>
+    </header>
+    <div class="workspace">
+      <section class="canvas-panel" aria-label="Floor plan workspace">
+        <div class="canvas-topline"><div><p class="eyebrow">Your floor plan</p><p id="mode-hint">Drag furniture to find its place.</p></div><button id="scale-button" class="scale-pill">Unscaled sketch · Set scale</button></div>
+        <div class="tools" role="toolbar" aria-label="Planner tools">
+          <button id="select-tool" class="tool active" aria-label="Select and move furniture" aria-pressed="true"><span aria-hidden="true">↖</span><span>Move</span></button>
+          <button id="pan-tool" class="tool" aria-label="Pan floor plan" aria-pressed="false"><span aria-hidden="true">✥</span><span>Pan</span></button>
+          <button id="tape-tool" class="tool" aria-label="Tape measure" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h11a5 5 0 0 1 5 5v8H4zM7 5V3h5v2M4 13h16M8 13v3m4-3v2m4-2v3M4 18H2v3h4"/></svg><span>Tape</span></button>
+          <span class="tool-divider"></span>
+          <button id="add-button" class="tool add-tool" aria-label="Add furniture"><span aria-hidden="true">+</span><span>Furniture</span></button>
+          <span class="tool-divider"></span>
+          <button id="undo-button" class="tool compact" aria-label="Undo" title="Undo (Ctrl/Cmd+Z)" disabled>↶</button>
+          <button id="redo-button" class="tool compact" aria-label="Redo" title="Redo (Ctrl/Cmd+Shift+Z)" disabled>↷</button>
+        </div>
+        <div id="stage" class="stage">
+          <svg id="plan" xmlns="http://www.w3.org/2000/svg" viewBox="65 110 970 1280" tabindex="0" role="application" aria-label="Interactive floor plan. Select furniture, then use arrow keys to move it.">
+            <g id="background"></g><g id="furniture-layer"></g><g id="measure-layer"></g>
+          </svg>
+          <div class="zoom-controls"><button id="zoom-out" aria-label="Zoom out">−</button><button id="fit-button">Fit</button><button id="zoom-in" aria-label="Zoom in">+</button></div>
+          <span class="canvas-caption">Video reconstruction · not a measured survey</span>
+        </div>
+        <div class="canvas-bottom"><span><i class="legend-dot"></i> Drag outlined furniture</span><span>Dashed amber walls are provisional</span></div>
+      </section>
+
+      <aside class="inspector">
+        <section id="selection-panel" class="inspector-card" hidden>
+          <p class="eyebrow">Selected furniture</p>
+          <h2 id="selected-title"></h2>
+          <p id="group-note" class="muted"></p>
+          <form id="edit-form">
+            <label for="edit-name">Name</label><input id="edit-name" maxlength="60" required>
+            <div class="field-pair"><div><label for="edit-width">Width (m)</label><input id="edit-width" type="number" step="0.01" min="0.01" max="30" required></div><div><label for="edit-depth">Depth (m)</label><input id="edit-depth" type="number" step="0.01" min="0.01" max="30" required></div></div>
+            <label for="edit-angle">Rotation (degrees)</label><div class="rotation-row"><button id="rotate-left" type="button" aria-label="Rotate left 90 degrees">↶ 90°</button><input id="edit-angle" type="number" min="-360" max="360" step="1" required><button id="rotate-right" type="button" aria-label="Rotate right 90 degrees">90° ↷</button></div>
+            <p id="edit-scale-note" class="muted"></p>
+            <button type="submit" class="secondary wide">Apply changes</button>
+            <p id="edit-error" class="form-error" role="alert"></p>
+          </form>
+          <div class="selection-actions"><button id="duplicate-button">Duplicate</button><button id="delete-button" class="danger">Remove</button></div>
+        </section>
+        <section id="welcome-panel" class="inspector-card">
+          <p class="eyebrow">A fresh perspective</p><h2>A home, rearranged.</h2>
+          <p class="muted">Pick a piece of furniture and drag it anywhere. The table and its chairs move together.</p>
+          <div class="tip"><span aria-hidden="true">↖</span><div><strong>Move & rotate</strong><p>Tap furniture to select it. Rotate, rename or resize it here.</p></div></div>
+          <div class="tip"><span aria-hidden="true">+</span><div><strong>Try something new</strong><p>Add a bed, sofa or anything else with its real dimensions.</p></div></div>
+          <div class="tip"><span aria-hidden="true">↗</span><div><strong>Compare your ideas</strong><p>Share a snapshot link. Your partner can open it with the same password and make their own changes.</p></div></div>
+        </section>
+        <section class="inspector-card tape-card" id="tape-panel">
+          <div class="section-title"><h2>Tape measure</h2><span aria-hidden="true">⌁</span></div>
+          <p id="measure-help" class="muted">Choose Tape, then drag between two points. On a phone, you can also tap the two ends.</p>
+          <output id="measure-output">—</output><p id="measure-note" class="muted">Set a known reference length to see metres.</p>
+          <button id="calibrate-button" class="secondary wide">Set plan scale</button>
+          <button id="clear-measure" class="text-button" hidden>Clear tape</button>
+        </section>
+        <section class="inspector-card furniture-list-card"><div class="section-title"><h2>In the flat</h2><span id="item-count"></span></div><div id="furniture-list"></div></section>
+        <section class="plan-note"><strong>A sketch, not a survey.</strong><p>The room shapes are reconstructed from video. Scale calibration makes the tape and furniture consistent with one known length; it cannot correct perspective or confirm that furniture will fit. Kitchen units, radiators and bathroom fittings stay fixed.</p><button id="reset-button" class="text-button">Reset to the original layout</button></section>
+      </aside>
+    </div>
+  </div>
+
+  <dialog id="add-dialog"><form id="add-form"><div class="dialog-heading"><div><p class="eyebrow">Make it yours</p><h2>Add furniture</h2></div><button type="button" class="close-dialog" aria-label="Close">×</button></div><label for="add-name">Name</label><input id="add-name" placeholder="e.g. Our sofa" maxlength="60" required><label for="add-kind">Shape</label><select id="add-kind"><option value="custom">Simple rectangle</option><option value="bed">Bed</option><option value="sofa">Sofa</option><option value="table">Table</option><option value="wardrobe">Wardrobe</option><option value="dining">Table + six chairs (group)</option><option value="rug">Rug</option></select><div class="field-pair"><div><label for="add-width">Width (m)</label><input id="add-width" type="number" min="0.01" max="30" step="0.01" value="1.80" required></div><div><label for="add-depth">Depth (m)</label><input id="add-depth" type="number" min="0.01" max="30" step="0.01" value="0.90" required></div></div><p class="muted">Enter the overall footprint. For a dining group, include the chairs.</p><p id="add-error" class="form-error" role="alert"></p><button class="primary wide">Add to the plan <span aria-hidden="true">+</span></button></form></dialog>
+  <dialog id="scale-dialog"><form id="scale-form"><div class="dialog-heading"><div><p class="eyebrow">One real measurement</p><h2>Calibrate the tape</h2></div><button type="button" class="close-dialog" aria-label="Close">×</button></div><p>Draw the tape along a wall or opening whose real length you know. Then enter that length below.</p><p id="reference-note" class="callout"></p><label for="reference-length">Actual length (m)</label><input id="reference-length" type="number" min="0.05" max="100" step="0.01" placeholder="e.g. 3.25" required><p class="muted">No reliable dimensions were available in the video. Do not treat this as a surveyed plan.</p><p id="scale-error" class="form-error" role="alert"></p><button id="apply-scale" class="primary wide">Use this reference</button><button id="draw-reference" type="button" class="secondary wide">Draw a reference line first</button></form></dialog>
+  <dialog id="share-dialog"><div class="dialog-heading"><div><p class="eyebrow">Room for a second opinion</p><h2>Share this arrangement</h2></div><button type="button" class="close-dialog" aria-label="Close">×</button></div><p>This link contains an encrypted snapshot of your current furniture and scale. Your partner needs the same planner password.</p><label for="share-url">Layout link</label><textarea id="share-url" rows="4" readonly></textarea><button id="copy-share" class="primary wide">Copy layout link</button><p id="share-status" class="muted" role="status"></p><p class="muted">Edits are saved separately on each device. Share a fresh link when you want to send an updated arrangement.</p></dialog>
+  <dialog id="reset-dialog"><div class="dialog-heading"><h2>Start fresh?</h2><button type="button" class="close-dialog" aria-label="Close">×</button></div><p>This restores the original furniture and removes calibration. You can undo it afterwards.</p><button id="confirm-reset" class="primary wide">Reset this layout</button></dialog>
+  <dialog id="import-dialog"><div class="dialog-heading"><h2>Open a shared arrangement?</h2></div><p>This replaces the arrangement saved on this device. Your current layout stays untouched unless you open the shared one, and you can undo the replacement afterwards.</p><button id="confirm-import" class="primary wide">Open shared arrangement</button><button id="cancel-import" class="secondary wide">Keep my current layout</button></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
